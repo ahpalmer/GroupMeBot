@@ -91,15 +91,28 @@ public class OpenAiImageClientTests
     }
 
     [TestMethod]
-    public async Task Generate_ModerationBlocked_ThrowsWithBodyInMessage()
+    public async Task Generate_ModerationBlocked_ThrowsModerationExceptionWithBodyInMessage()
     {
-        const string error = """{"error":{"type":"image_generation_user_error","code":"moderation_blocked"}}""";
+        const string error = """{"error":{"type":"image_generation_user_error","code":"moderation_blocked","moderation_details":{"moderation_stage":"output","categories":["sexual"]}}}""";
         var client = CreateClient(new CapturingHandler(HttpStatusCode.BadRequest, error));
 
-        var ex = await Assert.ThrowsExactlyAsync<HttpRequestException>(
+        var ex = await Assert.ThrowsExactlyAsync<AiImageModerationException>(
             () => client.GenerateImageAsync(new AiImageRequest { Prompt = "something spicy" }));
 
         StringAssert.Contains(ex.Message, "moderation_blocked");
+        Assert.AreEqual(HttpStatusCode.BadRequest, ex.StatusCode);
+    }
+
+    [TestMethod]
+    [DataRow("""{"error":{"type":"invalid_request_error","code":"invalid_value"}}""")]
+    [DataRow("not json")]
+    public async Task Generate_OtherError_ThrowsPlainHttpRequestException(string error)
+    {
+        var client = CreateClient(new CapturingHandler(HttpStatusCode.BadRequest, error));
+
+        var ex = await Assert.ThrowsExactlyAsync<HttpRequestException>(
+            () => client.GenerateImageAsync(new AiImageRequest { Prompt = "a trophy" }));
+
         Assert.AreEqual(HttpStatusCode.BadRequest, ex.StatusCode);
     }
 
