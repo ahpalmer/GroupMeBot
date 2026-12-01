@@ -168,49 +168,39 @@ doesn't come out the same every time.
 - [ ] Test in PPE: trigger several achievements and check the looks vary
 - [ ] Merge to `main`
 
-## ⬜ Sean's heartthrob mode
+## ⬜ Sean's alternate photo
 
-**Goal:** About 1 in 10 times Sean (`7663415`) gets an achievement, his image switches to
-"heartthrob mode": the prompt asks for an impossibly handsome, smoldering Hollywood leading
-man, and the bot sends a second, more flattering photo of Sean as the reference.
+**Goal:** About 1 in 10 times Sean (`7663415`) gets an achievement, use a second, more
+flattering photo of him as the reference instead of his usual one. Nothing else changes —
+same prompt, same caption — so the difference is subtle.
 
 ### Behavior
 
 - Only when the achievement is about Sean (GroupMe user `7663415`).
-- Roughly 10% of the time; the other 90% use his normal photo and prompt.
-- In heartthrob mode:
-  - **Prompt:** add a line like "Draw him as an impossibly handsome, smoldering Hollywood
-    leading man: chiseled jaw, perfect hair, brooding stare." The likeness instructions stay,
-    so it's still recognizably Sean.
-  - **Photo:** use Sean's alternate photo, `7663415-heartthrob.jpg`, in the same private
-    `achievement-people` container.
-- If the alternate photo is missing, fall back to the normal photo, still in heartthrob mode.
+- Roughly 10% of the time, use `7663415-alt.jpg`; otherwise use `7663415.jpg` as usual.
+- Both photos live in the private `achievement-people` container.
+- If the alternate photo is missing, quietly use the normal one.
 
 ### Approach
 
-- **Config-driven, not hard-coded to Sean:** an `Achievement:AlternateLooks` setting with an
-  entry per person (user ID, chance, prompt line, photo suffix). Sean is the first entry;
-  anyone else can get one later without code changes.
-- **Photo store:** `IPersonPhotoStore` gets a way to fetch a named variant
-  (`{userId}-{variant}.jpg`). It's cached like the normal photo.
-- **Random roll:** happens once per image. If heartthrob mode wins, it replaces the random
-  look from the "Random looks" milestone rather than stacking with it.
-- **Logging:** log when heartthrob mode fires.
+- **Config-driven, not hard-coded to Sean:** an `AchievementPhotos:Alternates` setting with
+  an entry per person (user ID and chance). Sean is the first entry; anyone else can get one
+  later by uploading `{userId}-alt.jpg` and adding a config line.
+- **Photo store:** `IPersonPhotoStore` gets a way to fetch the alternate
+  (`{userId}-alt.jpg`), cached like the normal photo.
+- **Independent of the prompt:** only the reference photo changes, so this stacks with the
+  "Random looks" milestone without interfering.
+- **Logging:** log when the alternate photo is used.
 
 ### Decisions needed
 
-- [ ] **Photos to send:** only the heartthrob photo, or both photos? Both may give a better
-      likeness; only the alternate gives the most flattering result.
-- [ ] **Caption:** keep the normal "🏆 TITLE", or add a nod like "(Sean has entered his
-      heartthrob era)"?
-- [ ] **Exact odds:** 10%, or adjustable in config (suggested: config, default 10%)?
+- [ ] **Exact odds:** fixed 10%, or adjustable in config (suggested: config, default 10%)?
 
 ### Tasks
 
-- [ ] Sean's alternate photo uploaded as `7663415-heartthrob.jpg` (PPE and prod containers)
-- [ ] Settle the decisions above
-- [ ] Add the config, variant photo lookup and prompt line
-- [ ] Unit tests with a fixed random source: non-Sean never triggers, Sean triggers at the
-      configured odds, missing alternate photo falls back
+- [ ] Sean's alternate photo uploaded as `7663415-alt.jpg` (PPE and prod containers)
+- [ ] Add the config and alternate photo lookup
+- [ ] Unit tests with a fixed random source: other people never switch, Sean switches at the
+      configured odds, a missing alternate falls back to the normal photo
 - [ ] Test in PPE (temporarily set the chance to 100% to see it right away)
 - [ ] Merge to `main`
