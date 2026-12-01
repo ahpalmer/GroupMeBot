@@ -27,7 +27,7 @@ public class StartupTests
                 ["GroupMeAccessToken"] = "test-access-token",
                 ["AzureWebJobsStorage"] = "UseDevelopmentStorage=true",
                 ["Anthropic:ApiKey"] = "test-api-key",
-                ["Google:ApiKey"] = "test-google-key",
+                ["OpenAI:ApiKey"] = "test-openai-key",
                 ["Achievement:ImagesEnabled"] = "true",
                 ["AchievementPhotos:ContainerName"] = "achievement-people",
                 ["AchievementPhotos:People:4635437"] = "Andrew"
@@ -54,7 +54,7 @@ public class StartupTests
             sp.GetRequiredService<ILogger<StorageAchievementImageQueue>>()));
         services.Configure<AchievementImageOptions>(configuration.GetSection("Achievement"));
         services.AddAnthropicAiClient(configuration);
-        services.AddGoogleAiImageClient(configuration);
+        services.AddOpenAiImageClient(configuration);
         services.AddBlobPersonPhotoStore(configuration);
 
         var serviceProvider = services.BuildServiceProvider();

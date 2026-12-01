@@ -1,51 +1,51 @@
 using GroupMeBot.Infrastructure.Ai;
-using GroupMeBot.Infrastructure.Ai.Google;
+using GroupMeBot.Infrastructure.Ai.OpenAi;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GroupMeBot.Infrastructure.DependencyInjection;
 
 /// <summary>
-/// DI registration helpers for the Google Gemini provider. Kept separate from
+/// DI registration helpers for the OpenAI image provider. Kept separate from
 /// <see cref="InfrastructureServiceCollectionExtensions"/> so the text and image
 /// providers can be swapped independently.
 /// </summary>
-public static class GoogleServiceCollectionExtensions
+public static class OpenAiServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the Gemini implementation of <see cref="IAiImageClient"/> using an
+    /// Registers the OpenAI implementation of <see cref="IAiImageClient"/> using an
     /// inline options configuration callback.
     /// </summary>
-    public static IServiceCollection AddGoogleAiImageClient(
+    public static IServiceCollection AddOpenAiImageClient(
         this IServiceCollection services,
-        Action<GeminiOptions> configure)
+        Action<OpenAiOptions> configure)
     {
-        services.AddOptions<GeminiOptions>()
+        services.AddOptions<OpenAiOptions>()
             .Configure(configure)
             .Validate(
                 options => !string.IsNullOrWhiteSpace(options.ApiKey),
-                "Google:ApiKey is not configured.")
+                "OpenAI:ApiKey is not configured.")
             .ValidateOnStart();
-        services.AddHttpClient<IAiImageClient, GeminiImageClient>();
+        services.AddHttpClient<IAiImageClient, OpenAiImageClient>();
         return services;
     }
 
     /// <summary>
-    /// Registers the Gemini implementation of <see cref="IAiImageClient"/> using a
-    /// configuration section (defaults to "Google").
+    /// Registers the OpenAI implementation of <see cref="IAiImageClient"/> using a
+    /// configuration section (defaults to "OpenAI").
     /// </summary>
-    public static IServiceCollection AddGoogleAiImageClient(
+    public static IServiceCollection AddOpenAiImageClient(
         this IServiceCollection services,
         IConfiguration configuration,
-        string sectionName = "Google")
+        string sectionName = "OpenAI")
     {
-        services.AddOptions<GeminiOptions>()
+        services.AddOptions<OpenAiOptions>()
             .Bind(configuration.GetRequiredSection(sectionName))
             .Validate(
                 options => !string.IsNullOrWhiteSpace(options.ApiKey),
                 $"{sectionName}:ApiKey is not configured.")
             .ValidateOnStart();
-        services.AddHttpClient<IAiImageClient, GeminiImageClient>();
+        services.AddHttpClient<IAiImageClient, OpenAiImageClient>();
         return services;
     }
 }

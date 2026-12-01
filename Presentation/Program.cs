@@ -48,7 +48,7 @@ var host = new HostBuilder()
         services.Configure<AchievementImageOptions>(configuration.GetSection("Achievement"));
 
         services.AddAnthropicAiClient(configuration);
-        services.AddGoogleAiImageClient(configuration);
+        services.AddOpenAiImageClient(configuration);
         services.AddBlobPersonPhotoStore(configuration);
 
         services.AddOpenTelemetry()

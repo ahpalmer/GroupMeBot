@@ -34,7 +34,7 @@ the work is split across two functions:
 1. `BasicResponse` (HTTP trigger) posts the achievement text and enqueues an
    `AchievementImageRequest` on the `achievement-images` storage queue, then returns.
 2. `AchievementImageWorker` (queue trigger) fetches the crawler's reference photo,
-   calls Gemini, uploads the result to GroupMe's image service, and posts it as an
+   calls OpenAI's image API, uploads the result to GroupMe's image service, and posts it as an
    attachment.
 
 Failures degrade quietly — a missing reference photo produces a generic crawler
@@ -81,24 +81,26 @@ to `appsettings.json`.
 | `GroupMeAccessToken` | GroupMe access token used to retrieve recent conversation history |
 | `GiphyBotId` | Your Giphy API key |
 | `Anthropic:ApiKey` | Anthropic API key used to generate achievement text (`Anthropic__ApiKey` as an environment variable) |
-| `Google:ApiKey` | Google AI Studio API key used to generate achievement images (`Google__ApiKey` as an environment variable) |
+| `OpenAI:ApiKey` | OpenAI API key used to generate achievement images (`OpenAI__ApiKey` as an environment variable) |
 | `AzureWebJobsStorage` | Functions host storage account; also backs the image queue and the reference photo container |
 
 These optional settings have defaults in `appsettings.json`:
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `Google:DefaultImageModel` | `gemini-3-pro-image` | Image model. The Pro tier renders the in-image achievement title noticeably better than the Flash tiers; drop to `gemini-3.1-flash-image` to trade that for cost and latency |
-| `Google:ImageSize` | `1K` | Resolution tier |
+| `OpenAI:DefaultImageModel` | `gpt-image-2.6-sunburst` | Image model. Use `gpt-image-2.6-flare` for faster, cheaper renders |
+| `OpenAI:Quality` | `high` | `low`, `medium`, `high` or `auto`; the main cost lever |
+| `OpenAI:Moderation` | `auto` | Set to `low` if harmless achievements get refused too often |
+| `OpenAI:InputFidelity` | unset | Set to `high` together with model `gpt-image-1.5` if likenesses come out weak |
 | `Achievement:ImagesEnabled` | `true` | Kill switch for achievement image generation |
 | `AchievementPhotos:ContainerName` | `achievement-people` | Private blob container holding reference headshots |
 | `AchievementPhotos:People` | four entries | GroupMe user id to display name |
 
-For Azure Key Vault references, use `Anthropic-ApiKey` and `Google-ApiKey` as the Key
+For Azure Key Vault references, use `Anthropic-ApiKey` and `OpenAI-ApiKey` as the Key
 Vault secret names because Key Vault secret names cannot contain underscores. Create
-Function App application settings named `Anthropic__ApiKey` and `Google__ApiKey` whose
+Function App application settings named `Anthropic__ApiKey` and `OpenAI__ApiKey` whose
 values reference those Key Vault secrets. The .NET environment-variable provider maps
-the double underscore to `Anthropic:ApiKey` / `Google:ApiKey`.
+the double underscore to `Anthropic:ApiKey` / `OpenAI:ApiKey`.
 
 ### Setting up user secrets (local development)
 
@@ -109,7 +111,7 @@ dotnet user-secrets set "GroupMeBotId" "your-bot-id"
 dotnet user-secrets set "GroupMeAccessToken" "your-groupme-access-token"
 dotnet user-secrets set "GiphyBotId" "your-giphy-api-key"
 dotnet user-secrets set "Anthropic:ApiKey" "your-anthropic-api-key"
-dotnet user-secrets set "Google:ApiKey" "your-google-ai-studio-api-key"
+dotnet user-secrets set "OpenAI:ApiKey" "your-openai-api-key"
 ```
 
 Running locally also needs [Azurite](https://learn.microsoft.com/azure/storage/common/storage-use-azurite)
@@ -168,7 +170,7 @@ GroupMeBotPPE/
 ├── Infrastructure/
 │   ├── Ai/                          # AI provider abstractions and clients
 │   │   ├── Anthropic/               # Claude, for achievement text
-│   │   └── Google/                  # Gemini, for achievement images
+│   │   └── OpenAi/                  # OpenAI, for achievement images
 │   ├── Storage/                     # Blob-backed reference photo store
 │   └── DependencyInjection/         # Infrastructure service registration
 ├── Application.UnitTest/

@@ -132,7 +132,7 @@ public class AchievementImageBotUnitTest
 
         _mockImageClient
             .Setup(c => c.GenerateImageAsync(It.IsAny<AiImageRequest>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new HttpRequestException("Gemini refused"));
+            .ThrowsAsync(new HttpRequestException("OpenAI refused"));
 
         // Act
         await CreateBot().HandleAsync(Request());
