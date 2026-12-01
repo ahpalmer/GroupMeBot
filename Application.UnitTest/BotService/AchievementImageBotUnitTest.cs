@@ -137,9 +137,77 @@ public class AchievementImageBotUnitTest
         // Act
         await CreateBot().HandleAsync(Request());
 
-        // Assert
+        // Assert - only moderation refusals are retried
+        _mockImageClient.Verify(
+            c => c.GenerateImageAsync(It.IsAny<AiImageRequest>(), It.IsAny<CancellationToken>()), Times.Once);
         _mockMessageOutgoing.Verify(m => m.PostAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Attachment[]>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_ModerationBlocked_RetriesSoftenedWithoutPhotoAndPosts()
+    {
+        // Arrange
+        _mockPhotoStore
+            .Setup(p => p.GetPhotoAsync("4635437", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PersonPhoto("4635437", new byte[] { 1, 2, 3 }, "image/jpeg"));
+
+        _mockImageClient
+            .SetupSequence(c => c.GenerateImageAsync(It.IsAny<AiImageRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AiImageModerationException("moderation_blocked", HttpStatusCode.BadRequest))
+            .ReturnsAsync(new AiImageResponse(new byte[] { 9 }, "image/jpeg", "gpt-image-2.6-sunburst"));
+
+        _mockUploader
+            .Setup(u => u.UploadAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("https://i.groupme.com/ghi");
+
+        // Act
+        await CreateBot().HandleAsync(Request());
+
+        // Assert
+        _mockImageClient.Verify(c => c.GenerateImageAsync(
+            It.Is<AiImageRequest>(r => r.References.Count == 1),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _mockImageClient.Verify(c => c.GenerateImageAsync(
+            It.Is<AiImageRequest>(r => r.References.Count == 0 && r.Prompt == AchievementImageBot.BuildSoftenedPrompt()),
+            It.IsAny<CancellationToken>()), Times.Once);
+
+        _mockMessageOutgoing.Verify(m => m.PostAsync(
+            "🏆 CERTIFIED MOUTH BREATHER",
+            "test-bot-id",
+            It.Is<Attachment[]>(a => a.Length == 1 && a[0].Url == "https://i.groupme.com/ghi")), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_ModerationBlockedTwice_RetriesOnceAndPostsNothing()
+    {
+        // Arrange
+        _mockPhotoStore
+            .Setup(p => p.GetPhotoAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PersonPhoto?)null);
+
+        _mockImageClient
+            .Setup(c => c.GenerateImageAsync(It.IsAny<AiImageRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AiImageModerationException("moderation_blocked", HttpStatusCode.BadRequest));
+
+        // Act
+        await CreateBot().HandleAsync(Request());
+
+        // Assert
+        _mockImageClient.Verify(
+            c => c.GenerateImageAsync(It.IsAny<AiImageRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _mockMessageOutgoing.Verify(m => m.PostAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Attachment[]>()), Times.Never);
+    }
+
+    [TestMethod]
+    public void BuildSoftenedPrompt_LeavesOutAchievementAndTitle()
+    {
+        var prompt = AchievementImageBot.BuildSoftenedPrompt();
+
+        StringAssert.Contains(prompt, "Dungeon Crawler Carl");
+        StringAssert.Contains(prompt, "ACHIEVEMENT UNLOCKED");
+        Assert.IsFalse(prompt.Contains("The achievement:"));
     }
 
     [TestMethod]

@@ -85,13 +85,16 @@ public sealed class OpenAiImageClient : IAiImageClient
 
         if (!response.IsSuccessStatusCode)
         {
-            // A content-policy refusal arrives here with error.code "moderation_blocked";
-            // the body is kept in the message so it shows up in the logs.
+            // The body is kept in the message so it shows up in the logs.
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new HttpRequestException(
-                $"OpenAI image request failed ({(int)response.StatusCode} {response.ReasonPhrase}): {body}",
-                inner: null,
-                statusCode: response.StatusCode);
+            var message = $"OpenAI image request failed ({(int)response.StatusCode} {response.ReasonPhrase}): {body}";
+
+            if (IsModerationBlocked(body))
+            {
+                throw new AiImageModerationException(message, response.StatusCode);
+            }
+
+            throw new HttpRequestException(message, inner: null, statusCode: response.StatusCode);
         }
 
         var result = await response.Content.ReadFromJsonAsync<OpenAiImageResponse>(JsonOptions, cancellationToken)
@@ -117,6 +120,23 @@ public sealed class OpenAiImageClient : IAiImageClient
         "2:3" => "1024x1536",
         _ => null
     };
+
+    /// <summary>
+    /// A safety refusal, on either the prompt or the generated image, arrives as a 400
+    /// with error.code "moderation_blocked".
+    /// </summary>
+    private static bool IsModerationBlocked(string body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<OpenAiErrorResponse>(body, JsonOptions)?.Error?.Code
+                == "moderation_blocked";
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     private static string MediaTypeFor(string outputFormat) => outputFormat switch
     {

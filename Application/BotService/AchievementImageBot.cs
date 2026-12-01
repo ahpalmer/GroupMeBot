@@ -79,9 +79,27 @@ public class AchievementImageBot : IAchievementImageBot
                 request.DisplayName,
                 photo is not null);
 
-            var image = await _imageClient.GenerateImageAsync(
-                new AiImageRequest { Prompt = prompt, References = references },
-                cancellationToken);
+            AiImageResponse image;
+            try
+            {
+                image = await _imageClient.GenerateImageAsync(
+                    new AiImageRequest { Prompt = prompt, References = references },
+                    cancellationToken);
+            }
+            catch (AiImageModerationException ex)
+            {
+                // Refusals are usually the raunchy flavor text, made worse by pairing it
+                // with a real person's face. Retry once without either so something still
+                // gets posted; a second refusal falls through to the catch below.
+                _logger.LogWarning(
+                    ex,
+                    "AchievementImageBot-image for {DisplayName} blocked by moderation, retrying with a softened prompt and no reference photo",
+                    request.DisplayName);
+
+                image = await _imageClient.GenerateImageAsync(
+                    new AiImageRequest { Prompt = BuildSoftenedPrompt() },
+                    cancellationToken);
+            }
 
             var pictureUrl = await _imageUploader.UploadAsync(image.Data, image.MediaType, cancellationToken);
             if (pictureUrl is null)
@@ -155,6 +173,25 @@ public class AchievementImageBot : IAchievementImageBot
             {request.AchievementText}
             """;
     }
+
+    /// <summary>
+    /// Fallback prompt used after a moderation refusal. Leaves out everything that can
+    /// trip the safety system: the achievement text, the rendered title, the crawler's
+    /// name and their likeness. The caption still carries the title, so the post stays
+    /// tied to its achievement.
+    /// </summary>
+    internal static string BuildSoftenedPrompt() => $"""
+        {CardStyle}
+
+        Centered in the card is an exaggerated comic-book caricature of a generic dungeon crawler.
+        Do not attempt a specific real person's likeness.
+
+        Depict them striking a triumphant, ridiculous victory pose. Keep the scene family-friendly:
+        nothing suggestive, sexual, or graphic.
+
+        Render the text "ACHIEVEMENT UNLOCKED" across the top of the card in a bold sci-fi display font.
+        Do not render any other text.
+        """;
 
     /// <summary>
     /// Pulls the achievement title out of the generated text. AchievementBot's system

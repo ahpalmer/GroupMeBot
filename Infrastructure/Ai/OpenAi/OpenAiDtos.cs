@@ -42,3 +42,17 @@ internal sealed class OpenAiImageData
 {
     [JsonPropertyName("b64_json")] public string? B64Json { get; set; }
 }
+
+/// <summary>
+/// Error envelope returned on a non-success status. Only the code is read, to tell a
+/// moderation refusal apart from other failures.
+/// </summary>
+internal sealed class OpenAiErrorResponse
+{
+    [JsonPropertyName("error")] public OpenAiError? Error { get; set; }
+}
+
+internal sealed class OpenAiError
+{
+    [JsonPropertyName("code")] public string? Code { get; set; }
+}
